@@ -1,0 +1,42 @@
+<!doctype html><html lang="mn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kyroxz админ</title>
+<style>body{font-family:sans-serif;background:#0b1b3a;color:#fff;margin:0;padding:16px}button,input{font-size:16px;padding:10px;border-radius:8px;border:0}button{background:#ffd228;color:#000;font-weight:700}div.u{background:#17305f;border-radius:12px;padding:12px;margin:10px 0;overflow-wrap:anywhere}input{width:130px;margin-right:8px}</style>
+<h1>Төлбөр батлах</h1><button id="lg">Google-ээр нэвтрэх</button><p id="st" aria-live="polite"></p><div id="list"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
+import {getFirestore,collection,doc,onSnapshot,updateDoc,increment} from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyAMCKe_WUxd5ljy1QjU5tdU6ydmAqdntZc",authDomain:"kyroxz-shops.firebaseapp.com",projectId:"kyroxz-shops",appId:"1:715796367899:web:80ba95a5bbf64ac7f746be"});
+const auth=getAuth(app),db=getFirestore(app),rows=new Map();
+let stop=null,user=null;
+const money=n=>(Number(n)||0).toLocaleString('en-US')+'₮';
+lg.onclick=()=>user?signOut(auth):signInWithPopup(auth,new GoogleAuthProvider()).catch(()=>st.textContent='Нэвтэрч чадсангүй. Chrome дээр нээнэ үү.');
+function row(id){
+ const d=document.createElement('div');d.className='u';
+ const t=document.createElement('p'),i=document.createElement('input'),b=document.createElement('button');
+ i.type='number';i.placeholder='Дүн';i.setAttribute('aria-label','Төлсөн дүн');b.textContent='Нэмэх';
+ let armed='';
+ i.oninput=()=>{armed='';b.textContent='Нэмэх'};
+ b.onclick=async()=>{
+  const n=Number(i.value);if(!Number.isInteger(n)||!n)return;
+  if(armed!==i.value){armed=i.value;b.textContent=money(n)+' нэмэх үү? Дахин дар';return}
+  b.disabled=true;
+  try{await updateDoc(doc(db,'users',id),{paid:increment(n)});i.value='';st.textContent=money(n)+' нэмэгдлээ'}
+  catch(e){st.textContent='Нэмж чадсангүй. Дүрмээ шалгана уу.'}
+  armed='';b.textContent='Нэмэх';b.disabled=false;
+ };
+ d.append(t,i,b);list.append(d);return {d,t};
+}
+onAuthStateChanged(auth,u=>{
+ user=u;if(stop){stop();stop=null}
+ rows.clear();list.textContent='';lg.textContent=u?'Гарах':'Google-ээр нэвтрэх';st.textContent=u?u.email:'';
+ if(!u)return;
+ stop=onSnapshot(collection(db,'users'),s=>{
+  s.forEach(x=>{
+   if(!rows.has(x.id))rows.set(x.id,row(x.id));
+   const {email,paid}=x.data();
+   rows.get(x.id).t.textContent=email+' | '+money(paid)+(paid>=30000?' ✅ spin':'');
+  });
+  st.textContent=u.email+' | Бүртгэл: '+s.size;
+ },()=>st.textContent='Энэ хаяг админ биш, эсвэл дүрэм Publish болоогүй байна: '+u.email);
+});
+</script></html>
